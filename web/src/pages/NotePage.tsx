@@ -83,7 +83,12 @@ export default function NotePage() {
 
           <section className="side-block">
             <h2>標籤</h2>
-            <div className="tag-cloud">{note.tags.map((t) => <code key={t}>{t}</code>)}</div>
+            {/* 每個標籤都是一個 Wiki 主題條目 */}
+            <div className="tag-cloud">
+              {note.tags.map((t) => (
+                <Link key={t} to={`/wiki/${encodeURIComponent(t)}`} className="tag-link"><code>{t}</code></Link>
+              ))}
+            </div>
             <p className="muted small path">{note.path}</p>
           </section>
         </aside>

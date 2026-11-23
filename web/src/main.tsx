@@ -9,6 +9,8 @@ import NotePage from "./pages/NotePage";
 import SlidesPage from "./pages/SlidesPage";
 import AskPage from "./pages/AskPage";
 import GuidePage from "./pages/GuidePage";
+import WikiPage from "./pages/WikiPage";
+import WikiTopicPage from "./pages/WikiTopicPage";
 import NotFound from "./pages/NotFound";
 import "./styles.css";
 
@@ -32,6 +34,8 @@ function App() {
             <Route index element={<AtlasPage />} />
             <Route path="notes" element={<NotesPage />} />
             <Route path="note/:id" element={<NotePage />} />
+            <Route path="wiki" element={<WikiPage />} />
+            <Route path="wiki/:tag" element={<WikiTopicPage />} />
             <Route path="ask" element={<AskPage />} />
             <Route path="guide" element={<GuidePage />} />
             <Route path="*" element={<NotFound />} />

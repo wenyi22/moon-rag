@@ -5,6 +5,7 @@ import { useAtlas } from "../lib/atlas";
 const NAV = [
   { to: "/", label: "星圖", end: true },
   { to: "/notes", label: "筆記" },
+  { to: "/wiki", label: "Wiki" },
   { to: "/ask", label: "問答" },
   { to: "/guide", label: "使用規則" },
 ];

@@ -55,10 +55,11 @@ export default function GuidePage() {
       </section>
 
       <section className="guide-sec">
-        <h2>一篇筆記會變成四種畫面</h2>
+        <h2>一篇筆記會變成五種畫面</h2>
         <ul className="plain outputs">
           <li><Link to="/">星圖</Link>：向量位置與相關度連線</li>
           <li><Link to="/notes">總表</Link>：依類型、狀態與「未應用」篩選</li>
+          <li><Link to="/wiki">Wiki</Link>：每個標籤是一個主題條目，整理相關筆記與相關主題</li>
           <li><Link to="/slides/hyde-2022">簡報</Link>：每個 ## 段落一張投影片</li>
           <li><Link to="/ask">問答</Link>：檢索筆記後由模型回答並引用出處</li>
         </ul>

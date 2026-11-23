@@ -17,12 +17,13 @@ Moon RAG 把三種資料放進同一個向量空間：
 | `experiment` 實驗 | 自己做過或規劃中的實驗 | 中文嵌入模型比較 |
 | `idea` 想法 | 還沒驗證的改進方向 | 用 RRF 合併多路檢索 |
 
-網站提供四種畫面，**全部由 `content/` 的 Markdown 自動產生**：
+網站提供五種畫面，**全部由 `content/` 的 Markdown 自動產生**：
 
 1. **星圖**（`/`）：選一篇筆記或輸入主題 → 相關筆記依相關度畫出彩色連線，右側由高到低排序
 2. **總表**（`/notes`）：依類型、狀態篩選，可以只看「未應用成果」
-3. **簡報**（`/slides/:id`）：每個 `##` 段落一張投影片
-4. **問答**（`/ask`）：檢索筆記後交給 OpenRouter 模型回答，並引用 `[筆記id]`
+3. **Wiki**（`/wiki`、`/wiki/:tag`）：每個 `tag` 是一個主題條目，收錄帶有該標籤的筆記，並列出相關主題（標籤共現）與延伸閱讀（`links` 連到主題外的筆記）
+4. **簡報**（`/slides/:id`）：每個 `##` 段落一張投影片
+5. **問答**（`/ask`）：檢索筆記後交給 OpenRouter 模型回答，並引用 `[筆記id]`
 
 核心規則只有一句：**`status: validated` 而 `applied_in` 為空 = 被遺忘的成果**，網站會自動標出來。
 
@@ -73,7 +74,7 @@ moon-rag/
 │   └── src/
 │       ├── main.tsx          路由（新增頁面在這裡註冊）
 │       ├── styles.css        全站唯一樣式檔與設計 token
-│       ├── lib/              atlas 型別、排序、相機投影（camera.ts）、markdown、類型與狀態設定
+│       ├── lib/              atlas 型別、排序、相機投影（camera.ts）、Wiki 主題推導（wiki.ts）、markdown、類型與狀態設定
 │       ├── components/       AtlasMap、RankedList、Tags、Layout
 │       └── pages/            每個路由一個檔案
 └── .github/workflows/deploy.yml
@@ -126,7 +127,7 @@ moon-rag/
 | `date` | ✓ | `YYYY-MM-DD` | 論文用發表日；實驗與想法用建立或最後更新日 |
 | `status` | ✓ | enum | 見下表 |
 | `summary` | ✓ | string | 一句話的結論，顯示在星圖、總表與問答 |
-| `tags` | ✓ | string[] | 非空，英文小寫 kebab-case，優先沿用既有標籤 |
+| `tags` | ✓ | string[] | 非空，英文小寫 kebab-case，優先沿用既有標籤；每個標籤就是一個 Wiki 主題，拼法不同會變成兩個主題 |
 | `links` | | id[] | 相關筆記，必須是存在的 id，星圖上畫成虛線 |
 | `applied_in` | | string[] | 結論套用的檔案、函式或功能；論文不填 |
 | `source` | | string | 論文：作者與會議；實驗：程式位置或腳本路徑 |
