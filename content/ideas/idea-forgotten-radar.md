@@ -5,7 +5,7 @@ title: 未應用成果雷達
 date: 2026-11-16
 status: validated
 summary: 只要筆記狀態是 validated、applied_in 卻是空的，就是「做成功了但沒拿去用」的成果，網站會自動把它們列出來。
-tags: [knowledge-base, workflow, wiki]
+tags: [knowledge-base]
 links: [idea-wiki-first-rag]
 applied_in: [moon-rag 星圖頁的「未應用成果」清單]
 ---

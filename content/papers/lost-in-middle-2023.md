@@ -5,7 +5,7 @@ title: Lost in the Middle：長上下文的位置效應（Liu et al., 2023）
 date: 2023-07-06
 status: reference
 summary: 相關資訊放在上下文開頭或結尾時模型表現最好，放在中間時準確率明顯下降，呈現 U 形曲線。
-tags: [long-context, prompting, rag]
+tags: [long-context, rag]
 links: [rag-lewis-2020]
 source: Liu et al., TACL 2024
 url: https://arxiv.org/abs/2307.03172

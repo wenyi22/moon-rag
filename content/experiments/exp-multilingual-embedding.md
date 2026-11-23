@@ -5,7 +5,7 @@ title: 中文內容要換多語嵌入模型
 date: 2026-11-16
 status: validated
 summary: ChatbotV2 的 all-MiniLM-L6-v2 對中文分不出同義句與無關句（差距 0.216），多語模型的差距是 0.616，但 ChatbotV2 還沒有換。
-tags: [embedding, multilingual, chatbotv2]
+tags: [embedding, chatbotv2]
 links: [sentence-bert-2019, exp-sentence-window-chatbot]
 applied_in: []
 source: pipeline/experiments/emb_multilingual_check.py（3 組同義句、3 組無關句）

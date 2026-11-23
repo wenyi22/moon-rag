@@ -5,7 +5,7 @@ title: Flat 索引的選擇
 date: 2025-01-08
 status: validated
 summary: 知識庫只有數十筆，ChatbotV2 用 FAISS IndexFlatL2 精確搜尋，召回不打折、也沒有效能問題，近似索引沒有必要。
-tags: [faiss, vector-index, chatbotv2]
+tags: [vector-index, chatbotv2]
 links: [faiss-2017]
 applied_in: [ChatbotV2.py 的 FAISS 索引, faiss_index.bin]
 source: ChatbotV2.py、ChatbotV2_Report.md 3.2 節

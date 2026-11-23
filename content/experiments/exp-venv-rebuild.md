@@ -5,7 +5,7 @@ title: 用 Python 3.13 重建 RAG 環境
 date: 2026-11-16
 status: validated
 summary: rag_env 依賴的 Python 3.10 已被移除，改用 3.13 建立 .venv 並補上 requirements.txt，所有依賴都能匯入。
-tags: [environment, python, chatbotv2]
+tags: [environment, chatbotv2]
 links: [exp-openai-sdk-v1]
 applied_in: [requirements.txt, .venv]
 source: E:\LLM\requirements.txt

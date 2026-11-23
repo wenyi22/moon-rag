@@ -5,7 +5,7 @@ title: ColBERT：延遲互動檢索（Khattab & Zaharia, 2020）
 date: 2020-04-27
 status: reference
 summary: 保留每個 token 的向量，查詢時用 MaxSim 計算細粒度相似度，在雙編碼器的速度與 cross-encoder 的精度之間取得平衡。
-tags: [retrieval, late-interaction, reranking]
+tags: [retrieval, reranking]
 links: [dpr-2020, monobert-2019]
 source: Khattab & Zaharia, SIGIR 2020
 url: https://arxiv.org/abs/2004.12832

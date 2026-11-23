@@ -5,7 +5,7 @@ title: FAISS：十億級 GPU 相似度搜尋（Johnson et al., 2017）
 date: 2017-02-28
 status: reference
 summary: Meta 的向量檢索函式庫，提供精確搜尋（Flat）與倒排、乘積量化等近似索引，讓大規模向量檢索變得可行。
-tags: [retrieval, vector-index, faiss]
+tags: [retrieval, vector-index]
 links: []
 source: Johnson, Douze & Jégou, IEEE Transactions on Big Data 2019
 url: https://arxiv.org/abs/1702.08734

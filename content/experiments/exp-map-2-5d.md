@@ -5,7 +5,7 @@ title: 星圖改成 2.5D：MDS 從 2 維改投影到 3 維
 date: 2026-11-16
 status: validated
 summary: 同樣 31 篇筆記，3D MDS 的 stress-1 從 0.228 降到 0.155，5 個最近鄰的保留率從 50% 提升到 63%；多一個高度軸，筆記變多時比較不會擠在一起。
-tags: [visualization, dimensionality-reduction, moon-rag]
+tags: [dimensionality-reduction, moon-rag]
 links: [exp-map-projection]
 applied_in: [moon-rag/pipeline/build_atlas.py, moon-rag/web/src/components/AtlasMap.tsx]
 source: pipeline/experiments/map_dims_check.py

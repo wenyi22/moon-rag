@@ -5,7 +5,7 @@ title: RAPTOR：遞迴摘要樹檢索（Sarthi et al., 2024）
 date: 2024-01-31
 status: reference
 summary: 把文件切塊後反覆分群並摘要，建出由細到粗的樹，檢索時可以同時取回細節與高層摘要。
-tags: [rag, summarization, hierarchy]
+tags: [rag, summarization]
 links: [graphrag-2024]
 source: Sarthi et al., ICLR 2024
 url: https://arxiv.org/abs/2401.18059

@@ -5,7 +5,7 @@ title: 先整理成 Wiki，再檢索
 date: 2026-11-16
 status: running
 summary: 不直接對原始文件切塊檢索，而是讓 AI 先把每份資料整理成有固定格式、互相連結的筆記，再對筆記做向量檢索，也就是這個網站本身。
-tags: [rag, knowledge-base, wiki]
+tags: [rag, knowledge-base]
 links: [raptor-2024, graphrag-2024, idea-forgotten-radar]
 applied_in: [moon-rag]
 ---

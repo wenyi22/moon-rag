@@ -5,7 +5,7 @@ title: 主回答模型從 gpt-4 換成 gpt-4.1
 date: 2026-11-16
 status: validated
 summary: OpenRouter 上 gpt-4 每百萬 token 輸入 30、輸出 60 美元，gpt-4.1 是 2 與 8 美元，較新而且便宜約 15 倍，已經換掉。
-tags: [model-selection, cost, chatbotv2]
+tags: [model-selection, chatbotv2]
 links: [exp-gpt35-retired, exp-openrouter-migration]
 applied_in: [.env 的 LLM_MODEL]
 source: OpenRouter /api/v1/models（2026-11-16 查詢）

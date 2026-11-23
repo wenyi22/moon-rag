@@ -5,7 +5,7 @@ title: Sentence-BERT：用孿生網路產生句向量（Reimers & Gurevych, 2019
 date: 2019-08-27
 status: reference
 summary: 把 BERT 改成孿生網路並做池化，產生可直接用餘弦相似度比較的句向量，是 sentence-transformers 套件的基礎。
-tags: [embedding, sentence-transformers]
+tags: [embedding]
 links: []
 source: Reimers & Gurevych, EMNLP 2019
 url: https://arxiv.org/abs/1908.10084

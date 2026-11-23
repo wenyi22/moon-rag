@@ -5,7 +5,7 @@ title: Self-RAG：自我反思的檢索增強（Asai et al., 2023）
 date: 2023-10-17
 status: reference
 summary: 訓練模型輸出特殊的反思 token，自己決定何時檢索、評估檢索段落是否相關、回答是否有根據。
-tags: [rag, self-reflection, generation]
+tags: [rag, hallucination, generation]
 links: [rag-lewis-2020]
 source: Asai et al., ICLR 2024
 url: https://arxiv.org/abs/2310.11511

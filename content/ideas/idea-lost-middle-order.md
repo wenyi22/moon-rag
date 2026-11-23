@@ -5,7 +5,7 @@ title: 頭尾擺放重排結果
 date: 2026-11-16
 status: planned
 summary: 依 Lost in the Middle 的發現，把重排分數最高的兩段放在 Prompt 的頭和尾，其餘放中間，看回答準確率是否提升。
-tags: [prompting, long-context, chatbotv2]
+tags: [long-context, chatbotv2]
 links: [lost-in-middle-2023, exp-ablation-rerank]
 applied_in: []
 ---

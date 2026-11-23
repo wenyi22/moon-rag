@@ -5,7 +5,7 @@ title: GraphRAG：從局部到全局（Edge et al., 2024）
 date: 2024-04-24
 status: reference
 summary: 用 LLM 從文件抽出實體與關係建成知識圖，再做社群偵測並預先摘要，讓 RAG 能回答需要全局理解的問題。
-tags: [rag, knowledge-graph, summarization]
+tags: [rag, knowledge-base, summarization]
 links: [raptor-2024]
 source: Edge et al., Microsoft Research 2024
 url: https://arxiv.org/abs/2404.16130

@@ -5,7 +5,7 @@ title: Sentence-Window 切塊（視窗 3、重疊 1）
 date: 2025-01-08
 status: running
 summary: ChatbotV2 以 3 句為一個視窗、重疊 1 句切塊，保留上下文；已實作並在使用中，但視窗大小對檢索品質的影響還沒有量測。
-tags: [chunking, retrieval, chatbotv2]
+tags: [retrieval, chatbotv2]
 links: [faiss-2017, exp-multilingual-embedding]
 applied_in: [ChatbotV2.py, moon-rag/pipeline/build_atlas.py]
 source: ChatbotV2.py 的 SENTENCE_WINDOW_SIZE 與 SENTENCE_WINDOW_OVERLAP

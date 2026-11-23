@@ -127,7 +127,7 @@ moon-rag/
 | `date` | ✓ | `YYYY-MM-DD` | 論文用發表日；實驗與想法用建立或最後更新日 |
 | `status` | ✓ | enum | 見下表 |
 | `summary` | ✓ | string | 一句話的結論，顯示在星圖、總表與問答 |
-| `tags` | ✓ | string[] | 非空，英文小寫 kebab-case，優先沿用既有標籤；每個標籤就是一個 Wiki 主題，拼法不同會變成兩個主題 |
+| `tags` | ✓ | string[] | 非空，英文小寫 kebab-case，每個標籤就是一個 Wiki 主題。**先到 `/wiki` 沿用既有標籤**；同義詞只留一個，同一篇已有涵蓋它的標籤就不要再加更細的（例如有 `embedding` 就不加 `sentence-transformers`）|
 | `links` | | id[] | 相關筆記，必須是存在的 id，星圖上畫成虛線 |
 | `applied_in` | | string[] | 結論套用的檔案、函式或功能；論文不填 |
 | `source` | | string | 論文：作者與會議；實驗：程式位置或腳本路徑 |

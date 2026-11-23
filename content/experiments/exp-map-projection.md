@@ -5,7 +5,7 @@ title: 星圖投影方法：t-SNE 改成 MDS
 date: 2026-11-16
 status: validated
 summary: 30 篇筆記用 t-SNE 時出現離群點，其他點全擠在角落；MDS 直接保留餘弦距離，點與點的最小間距中位數從 0.095 提升到 0.102，而且距離可以解讀。
-tags: [visualization, dimensionality-reduction, moon-rag]
+tags: [dimensionality-reduction, moon-rag]
 links: [tsne-2008, exp-map-2-5d]
 applied_in: [moon-rag/pipeline/build_atlas.py]
 source: 1440px 截圖比較，以及最近鄰距離的統計
