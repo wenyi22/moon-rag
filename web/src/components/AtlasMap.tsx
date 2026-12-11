@@ -9,6 +9,7 @@ import type { Note } from "../lib/atlas";
 import { isForgotten } from "../lib/atlas";
 import { TYPE_META } from "../lib/meta";
 import { strength, type Ranked } from "../lib/rank";
+import type { DocStar } from "../lib/stars";
 import { fit, project, TILT_MAX, toWorld, VIEW_25D, VIEW_TOP, zoomAt, type Cam, type Projected, type Vec3 } from "../lib/camera";
 
 /** 縮放範圍：相對於「剛好放下全部筆記」的倍率 */
@@ -68,9 +69,18 @@ interface Props {
   hoverId: string | null;
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
+  /** 上傳的文件（方形）。不是筆記：不參與標籤排版與自動置中，只是疊在星圖上 */
+  stars?: DocStar[];
+  /** 目前選定的文件；選定時相關度連線從它出發 */
+  star?: DocStar | null;
+  onSelectStar?: (id: string) => void;
 }
 
-export default function AtlasMap({ notes, ranked, center, topN, hoverId, onHover, onSelect }: Props) {
+const NO_STARS: DocStar[] = [];
+const STAR_SIZE = 6.5;
+const fileStem = (name: string) => name.replace(/\.[a-z0-9]+$/i, "");
+
+export default function AtlasMap({ notes, ranked, center, topN, hoverId, onHover, onSelect, stars = NO_STARS, star = null, onSelectStar }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
@@ -89,6 +99,7 @@ export default function AtlasMap({ notes, ranked, center, topN, hoverId, onHover
   const pad = useMemo(() => (w < 640 ? { t: 64, r: 24, b: 36, l: 24 } : { t: 76, r: 56, b: 44, l: 56 }), [w]);
 
   const world = useMemo(() => new Map<string, Vec3>(notes.map((n) => [n.id, toWorld(n)])), [notes]);
+  const [hotStar, setHotStar] = useState<string | null>(null);
 
   // 地面：放在所有點的下方，格線範圍跟著資料走
   const ground = useMemo(() => {
@@ -233,15 +244,16 @@ export default function AtlasMap({ notes, ranked, center, topN, hoverId, onHover
   const shown = useMemo(() => (ranked ? ranked.slice(0, topN) : []), [ranked, topN]);
   const rankOf = useMemo(() => new Map(shown.map((r, i) => [r.note.id, i])), [shown]);
 
-  // 起點：選定的筆記；文字查詢時則是前 3 名在 3D 空間中的加權中心（菱形標記）
+  // 起點：選定的筆記或文件；文字查詢時則是前 3 名在 3D 空間中的加權中心（菱形標記）
   const originWorld = useMemo((): Vec3 | null => {
     if (center) return world.get(center.id)!;
+    if (star) return toWorld(star);
     if (!shown.length) return null;
     const top = shown.slice(0, 3);
     const sw = top.reduce((s, r) => s + r.score, 0) || 1;
     const sum = (k: keyof Vec3) => top.reduce((s, r) => s + world.get(r.note.id)![k] * r.score, 0) / sw;
     return { x: sum("x"), y: sum("y"), z: sum("z") };
-  }, [center, shown, world]);
+  }, [center, star, shown, world]);
   const origin = originWorld && at(originWorld);
 
   const active = ranked !== null;
@@ -263,7 +275,7 @@ export default function AtlasMap({ notes, ranked, center, topN, hoverId, onHover
   const labels = placeLabels(order, pos, w, h, labelSize, radius);
 
   const manual = center ? notes.filter((n) => center.links.includes(n.id) || n.links.includes(center.id)) : [];
-  const key = center?.id ?? shown.map((r) => r.note.id).join(",");
+  const key = center?.id ?? star?.id ?? shown.map((r) => r.note.id).join(",");
   // 畫家演算法：遠的先畫，近的疊在上面
   const byDepth = [...notes].sort((a, b) => pos.get(a.id)!.near - pos.get(b.id)!.near);
   const isTop = cam.tilt < 0.02;
@@ -337,7 +349,7 @@ export default function AtlasMap({ notes, ranked, center, topN, hoverId, onHover
             })}
         </g>
 
-        {origin && !center && (
+        {origin && !center && !star && (
           <rect className="query-mark" x={origin.x - 7} y={origin.y - 7} width="14" height="14" transform={`rotate(45 ${origin.x} ${origin.y})`} />
         )}
 
@@ -390,6 +402,40 @@ export default function AtlasMap({ notes, ranked, center, topN, hoverId, onHover
                   textAnchor={anchorEnd ? "end" : "start"}
                 >
                   {shortTitle(n.title)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+
+        {/* 上傳的文件：方形，疊在筆記上面。實心 = 後端向量算出的位置；虛線空心 = 字面比對估計的位置 */}
+        {stars.map((s) => {
+          const q = at(toWorld(s));
+          const selected = star?.id === s.id;
+          const hot = hotStar === s.id;
+          const size = (selected ? STAR_SIZE + 2.5 : STAR_SIZE) * Math.min(1.2, Math.max(0.8, q.p));
+          const pick = () => onSelectStar?.(s.id);
+          return (
+            <g
+              key={`d-${s.id}`}
+              className={`node star${s.exact ? "" : " estimated"}${active && !selected ? " dim" : ""}${hot ? " hot" : ""}`}
+              transform={`translate(${q.x} ${q.y})`}
+              role="button"
+              tabIndex={0}
+              aria-label={`上傳的文件：${s.name}（${s.exact ? "向量位置" : "估計位置"}）`}
+              onClick={() => gesture.current.moved <= DRAG_SLOP && pick()}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick())}
+              onMouseEnter={() => setHotStar(s.id)}
+              onMouseLeave={() => setHotStar(null)}
+              onFocus={() => setHotStar(s.id)}
+              onBlur={() => setHotStar(null)}
+            >
+              <circle r="16" className="hit" />
+              {selected && <rect className="center-ring" x={-size - 6} y={-size - 6} width={2 * size + 12} height={2 * size + 12} rx="4" />}
+              <rect className="star-mark" x={-size} y={-size} width={2 * size} height={2 * size} rx="2" />
+              {(selected || hot || !active) && (
+                <text className={`node-label star-label${selected || hot ? "" : " small"}`} y={size + 16} textAnchor="middle">
+                  {fileStem(s.name)}
                 </text>
               )}
             </g>

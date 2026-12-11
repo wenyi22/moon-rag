@@ -15,6 +15,8 @@ export interface BackendInfo {
   version: string;
   /** 後端自己宣告的能力，例如 semantic（向量檢索）、ocr。只用來顯示，前端不依賴它 */
   capabilities: string[];
+  /** 後端用來產生文件向量的嵌入模型。和星圖的模型相同時，文件才會以向量位置出現在星圖上 */
+  embeddingModel: string;
 }
 
 /** 後端回傳的文件。清單（GET /documents）不含 text，單一文件與上傳的回應才有。 */
@@ -27,6 +29,8 @@ export interface RemoteDoc {
   chars: number;
   added_at: string;
   text?: string;
+  /** 選填：整份文件的向量。必須和星圖用同一個嵌入模型（見 /health 的 embedding_model） */
+  embedding?: number[] | null;
 }
 
 export interface RemotePassage {
@@ -90,11 +94,12 @@ const isDoc = (d: RemoteDoc) => !!d && typeof d.id === "string" && typeof d.name
 
 export const backend = {
   async health(cfg: BackendConfig): Promise<BackendInfo> {
-    const d = await call<Partial<BackendInfo>>(cfg, "/health");
+    const d = await call<Partial<BackendInfo> & { embedding_model?: unknown }>(cfg, "/health");
     return {
       name: typeof d.name === "string" ? d.name : "未命名的後端",
       version: typeof d.version === "string" ? d.version : "",
       capabilities: Array.isArray(d.capabilities) ? d.capabilities.map(String) : [],
+      embeddingModel: typeof d.embedding_model === "string" ? d.embedding_model : "",
     };
   },
   async list(cfg: BackendConfig): Promise<RemoteDoc[]> {

@@ -66,8 +66,9 @@ PDF / .docx / .txt / .md
         └─ 筆記草稿：lib/draft.ts 把文件與模板交給模型 → 使用者下載 .md → 放進 content/ → 重建 atlas
 ```
 
-- **上傳的文件不是筆記**：不進 repo、不進 `atlas.json`、不會出現在星圖。要讓它成為正式資料，只能走「草稿 → `content/` → pipeline」這條路，`content/` 仍然是唯一的資料來源。
-- 文件沒有嵌入向量，段落檢索只有字面分數；對筆記的相關度則沿用筆記的向量擴展。
+- **上傳的文件不是筆記**：不進 repo、不進 `atlas.json`。要讓它成為正式資料，只能走「草稿 → `content/` → pipeline」這條路，`content/` 仍然是唯一的資料來源。
+- 上傳的文件會以**方形**疊加在星圖上（`lib/stars.ts`），只存在使用者自己的瀏覽器。位置是最相關 4 篇筆記的加權中心：後端提供了和星圖同一個模型的向量時用餘弦相似度（實心方形，向量位置），否則用文字查詢的字面比對加向量擴展（虛線空心方形，估計）。畫面上必須分清楚這兩種，不可以把估計位置說成向量位置。
+- 內建模式的文件沒有嵌入向量，段落檢索只有字面分數；對筆記的相關度則沿用筆記的向量擴展。
 - 舊版 `.doc`、有密碼的檔案、沒有文字層的掃描 PDF 不支援，要顯示使用者看得懂的錯誤訊息與下一步。
 - 草稿是模型寫的：畫面上必須提醒使用者對照原文核對，`checkDraft()` 只做初步檢查，最終以 `build_atlas.py --check` 為準。
 
@@ -112,7 +113,7 @@ moon-rag/
 │       ├── main.tsx          路由（新增頁面在這裡註冊）
 │       ├── styles.css        全站唯一樣式檔與設計 token
 │       ├── lib/              atlas 型別、排序、相機投影（camera.ts）、Wiki 主題推導（wiki.ts）、markdown、類型與狀態設定、
-│       │                     上傳文件的解析（extract.ts）、保存與檢索（uploads.ts）、後端連接埠（backend.ts）、筆記草稿（draft.ts）、OpenRouter（openrouter.ts）
+│       │                     上傳文件的解析（extract.ts）、保存與檢索（uploads.ts）、後端連接埠（backend.ts）、文件在星圖上的位置（stars.ts）、筆記草稿（draft.ts）、OpenRouter（openrouter.ts）
 │       ├── components/       AtlasMap、RankedList、Tags、Layout、ModelSettings
 │       └── pages/            每個路由一個檔案
 └── .github/workflows/deploy.yml
@@ -219,7 +220,7 @@ moon-rag/
 
 - **深色主題**：使用情境是夜間 vibe coding，與深色編輯器並排。
 - **所有顏色、字體、圓角都用 `web/src/styles.css` 的 `:root` token**，元件裡不寫死色碼。
-- 類型顏色：論文 `--type-paper`（青）、實驗 `--type-experiment`（珊瑚）、想法 `--type-idea`（萊姆）。
+- 類型顏色：論文 `--type-paper`（青）、實驗 `--type-experiment`（珊瑚）、想法 `--type-idea`（萊姆）。上傳的文件不是筆記類型：用方形與 `--ink` 顯示，不佔用類型顏色。
 - 狀態一律用 `StatusTag` 元件顯示（圖示加文字），不只靠顏色表達。
 - 相關度色階：琥珀色（最相關）到青藍色（最不相關），由 `relevanceColor()` 產生。地圖連線與排行色塊必須用同一個函式。
 - 強調色是琥珀 `--accent`，只用於主要按鈕、目前位置與需要注意的資訊。**禁止使用紫色。**

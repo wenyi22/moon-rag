@@ -27,6 +27,8 @@ export interface UploadedDoc {
   /** 只有內建模式有；後端自己決定怎麼切塊 */
   sentences: Sentence[];
   remote: boolean;
+  /** 後端提供的文件向量；內建模式沒有嵌入模型，一律是 null（星圖位置改用估計，見 lib/stars.ts） */
+  embedding: number[] | null;
 }
 
 export const KIND_LABEL: Record<DocKind, string> = { pdf: "PDF", docx: "Word", text: "純文字" };
@@ -66,6 +68,7 @@ function makeDoc(file: File, ex: Extracted): UploadedDoc {
     text: ex.text,
     sentences: splitSentences(ex),
     remote: false,
+    embedding: null,
   };
 }
 
@@ -103,6 +106,7 @@ const fromRemote = (d: RemoteDoc): UploadedDoc => ({
   text: typeof d.text === "string" ? d.text : null,
   sentences: [],
   remote: true,
+  embedding: Array.isArray(d.embedding) && d.embedding.every((x) => typeof x === "number") ? d.embedding : null,
 });
 
 // ---- 內建模式的保存：IndexedDB（無法使用時退回只存在記憶體，重新整理後消失） ----
@@ -147,7 +151,7 @@ function load(): Promise<void> {
         if (gen === generation) set({ docs: list.map(fromRemote).sort(byNewest), info, error: "", ready: true });
       } else {
         const docs = await tx<UploadedDoc[]>("readonly", (s) => s.getAll());
-        if (gen === generation) set({ docs: docs.map((d) => ({ ...d, remote: false })).sort(byNewest), ready: true });
+        if (gen === generation) set({ docs: docs.map((d) => ({ ...d, remote: false, embedding: null })).sort(byNewest), ready: true });
       }
     } catch (e) {
       if (gen !== generation) return;
@@ -201,7 +205,8 @@ export async function loadText(id: string): Promise<void> {
   const doc = state.docs.find((d) => d.id === id);
   if (!cfg || !doc || doc.text !== null) return;
   const full = fromRemote(await backend.get(cfg, id));
-  set({ docs: state.docs.map((d) => (d.id === id ? full : d)) });
+  // 清單已經給過向量：單一文件的回應沒帶的話，不要把它弄丟
+  set({ docs: state.docs.map((d) => (d.id === id ? { ...full, embedding: full.embedding ?? d.embedding } : d)) });
 }
 
 const subscribe = (l: () => void) => {

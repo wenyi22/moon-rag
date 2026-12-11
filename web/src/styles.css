@@ -153,6 +153,12 @@ textarea { resize: vertical; caret-color: var(--accent); }
 .edge-manual { stroke: var(--ink-2); stroke-width: 1.2; stroke-dasharray: 4 5; opacity: 0.55; }
 .edge-rel { stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 0.7s var(--ease) var(--delay) forwards; transition: stroke-width 0.15s, stroke-opacity 0.15s; }
 .query-mark { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+.star-mark { fill: var(--ink); stroke: var(--bg); stroke-width: 2; }
+.star.estimated .star-mark { fill: var(--bg); stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 2.5; }
+.star:focus-visible .hit { stroke: var(--accent); stroke-width: 2; }
+.star-label { fill: var(--ink); }
+.legend-dot.doc { border-radius: 2px; background: var(--ink); }
+.doc-focus { word-break: break-word; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 
