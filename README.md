@@ -21,7 +21,8 @@ vibe coding 時會同時開很多實驗分支，人腦記不住哪些實驗彼�
 | 筆記頁 `/note/:id` | 內文、應用位置、人工連結、向量最相近的筆記 |
 | Wiki `/wiki` | 每個標籤是一個主題條目：收錄的筆記依類型分組，列出相關主題與延伸閱讀；筆記頁的標籤可以直接點進去 |
 | 簡報 `/slides/:id` | 每個 `##` 段落自動成為一張投影片，可以用方向鍵切換 |
-| 問答 `/ask` | 先檢索筆記，再由 OpenRouter 模型回答並引用出處（key 由使用者在瀏覽器輸入） |
+| 問答 `/ask` | 先檢索筆記（與上傳的文件），再由 OpenRouter 模型回答並引用出處（key 由使用者在瀏覽器輸入） |
+| 上傳 `/upload` | 在瀏覽器端解析 PDF、Word（.docx）：列出最相關的既有筆記，可請模型整理成筆記草稿並下載；文件預設只存在這台瀏覽器，也可以接上自己的後端 |
 
 ## 架構
 
@@ -33,6 +34,16 @@ content/*.md  →  pipeline/build_atlas.py  →  web/public/data/atlas.json  →
 - 嵌入模型：`paraphrase-multilingual-MiniLM-L12-v2`（中英混合內容）
 - 切塊：Sentence-Window，視窗 3、重疊 1（沿用 ChatbotV2）
 - 建置時會比對 `content_hash`：內容改了卻沒重建 atlas，建置就會失敗
+
+## 接上自己的後端（選用）
+
+上傳功能預設完全在瀏覽器裡執行，不需要伺服器。想要向量檢索、OCR 或跨裝置保存時，實作 [docs/backend-api.md](docs/backend-api.md) 的 6 個 API，再到「上傳」頁的「後端」填入網址即可。
+
+```bash
+pip install pypdf && python backend/server.py   # 範例後端：http://localhost:8790
+```
+
+`backend/server.py` 只是照規格寫的最小骨架（字面檢索、存成 JSON 檔），把其中標了 ★ 的三個函式換成自己的實作，就是真正的後端。
 
 ## 快速開始
 

@@ -8,6 +8,7 @@ import NotesPage from "./pages/NotesPage";
 import NotePage from "./pages/NotePage";
 import SlidesPage from "./pages/SlidesPage";
 import AskPage from "./pages/AskPage";
+import UploadPage from "./pages/UploadPage";
 import GuidePage from "./pages/GuidePage";
 import WikiPage from "./pages/WikiPage";
 import WikiTopicPage from "./pages/WikiTopicPage";
@@ -37,6 +38,7 @@ function App() {
             <Route path="wiki" element={<WikiPage />} />
             <Route path="wiki/:tag" element={<WikiTopicPage />} />
             <Route path="ask" element={<AskPage />} />
+            <Route path="upload" element={<UploadPage />} />
             <Route path="guide" element={<GuidePage />} />
             <Route path="*" element={<NotFound />} />
           </Route>

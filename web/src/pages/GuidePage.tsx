@@ -64,6 +64,14 @@ export default function GuidePage() {
           <li><Link to="/ask">問答</Link>：檢索筆記後由模型回答並引用出處</li>
         </ul>
       </section>
+
+      <section className="guide-sec">
+        <h2>手邊只有 PDF 或 Word</h2>
+        <p className="muted">
+          到<Link to="/upload">上傳</Link>把檔案丟進來：網站會在瀏覽器裡取出文字，列出最相關的既有筆記，並可請模型依模板整理成筆記草稿。
+          草稿下載後放進 content/ 再重建星圖，才會成為正式筆記；上傳的文件本身只存在這台瀏覽器。
+        </p>
+      </section>
     </div>
   );
 }

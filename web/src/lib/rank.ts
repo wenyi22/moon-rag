@@ -48,7 +48,8 @@ function tokens(text: string): string[] {
 const docText = (n: Note) => `${n.title} ${n.title} ${n.summary} ${n.tags.join(" ")} ${n.body}`;
 
 type Vec = Map<string, number>;
-const cache = new WeakMap<Note[], { idf: Map<string, number>; vecs: Vec[] }>();
+export interface LexIndex { idf: Map<string, number>; vecs: Vec[] }
+const cache = new WeakMap<Note[], LexIndex>();
 
 function tfidf(toks: string[], idf: Map<string, number>): Vec {
   const v: Vec = new Map();
@@ -64,29 +65,38 @@ function tfidf(toks: string[], idf: Map<string, number>): Vec {
   return v;
 }
 
-function lexIndex(notes: Note[]) {
-  const hit = cache.get(notes);
-  if (hit) return hit;
-  const docs = notes.map((n) => tokens(docText(n)));
+/** 對任意一組文字建立 TF-IDF 索引。筆記與上傳文件的段落（lib/uploads.ts）共用同一套字面比對。 */
+export function buildLexIndex(texts: string[]): LexIndex {
+  const docs = texts.map(tokens);
   const df = new Map<string, number>();
   for (const d of docs) for (const t of new Set(d)) df.set(t, (df.get(t) ?? 0) + 1);
   const idf = new Map<string, number>();
-  for (const [t, c] of df) idf.set(t, Math.log((notes.length + 1) / (c + 0.5)));
-  const built = { idf, vecs: docs.map((d) => tfidf(d, idf)) };
+  for (const [t, c] of df) idf.set(t, Math.log((texts.length + 1) / (c + 0.5)));
+  return { idf, vecs: docs.map((d) => tfidf(d, idf)) };
+}
+
+/** 查詢對索引中每一份文字的字面分數（TF-IDF 餘弦）；查詢沒有任何已知字詞時回傳 null。 */
+export function lexScores(query: string, { idf, vecs }: LexIndex): number[] | null {
+  const q = tfidf(tokens(query).filter((t) => idf.has(t)), idf);
+  if (q.size === 0) return null;
+  return vecs.map((v) => {
+    let s = 0;
+    for (const [t, w] of q) s += w * (v.get(t) ?? 0);
+    return s;
+  });
+}
+
+function lexIndex(notes: Note[]) {
+  const hit = cache.get(notes);
+  if (hit) return hit;
+  const built = buildLexIndex(notes.map(docText));
   cache.set(notes, built);
   return built;
 }
 
 export function rankByQuery(query: string, notes: Note[]): Ranked[] {
-  const { idf, vecs } = lexIndex(notes);
-  const q = tfidf(tokens(query).filter((t) => idf.has(t)), idf);
-  if (q.size === 0) return [];
-
-  const lex = vecs.map((v) => {
-    let s = 0;
-    for (const [t, w] of q) s += w * (v.get(t) ?? 0);
-    return s;
-  });
+  const lex = lexScores(query, lexIndex(notes));
+  if (!lex) return [];
   const maxLex = Math.max(...lex);
   if (maxLex <= 0) return [];
 
