@@ -205,7 +205,8 @@ export async function loadText(id: string): Promise<void> {
   const doc = state.docs.find((d) => d.id === id);
   if (!cfg || !doc || doc.text !== null) return;
   const full = fromRemote(await backend.get(cfg, id));
-  set({ docs: state.docs.map((d) => (d.id === id ? full : d)) });
+  // 清單已經給過向量：單一文件的回應沒帶的話，不要把它弄丟
+  set({ docs: state.docs.map((d) => (d.id === id ? { ...full, embedding: full.embedding ?? d.embedding } : d)) });
 }
 
 const subscribe = (l: () => void) => {

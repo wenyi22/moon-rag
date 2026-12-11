@@ -15,7 +15,7 @@ export interface BackendInfo {
   version: string;
   /** 後端自己宣告的能力，例如 semantic（向量檢索）、ocr。只用來顯示，前端不依賴它 */
   capabilities: string[];
-  /** 後端用來產生文件向量的嵌入模型。和星圖的模型相同時，文件才會以精確位置出現在星圖上 */
+  /** 後端用來產生文件向量的嵌入模型。和星圖的模型相同時，文件才會以向量位置出現在星圖上 */
   embeddingModel: string;
 }
 

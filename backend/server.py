@@ -10,11 +10,11 @@ server.py — Moon RAG 後端連接埠的「範例實作」
   extract_text()  → 換成 OCR 或更好的解析器
   split_chunks()  → 換成你的切塊方式
   search()        → 換成向量檢索（例如 sentence-transformers + 向量資料庫）
-  embed_doc()     → 文件向量，讓上傳的文件以精確位置出現在星圖上
+  embed_doc()     → 文件向量，讓上傳的文件以向量位置出現在星圖上
 
 文件向量（選用）：
   有安裝 sentence-transformers 時（pip install -r pipeline/requirements.txt），每份文件會附上一個向量，
-  用的是和 pipeline/build_atlas.py 相同的模型與相同的算法（各切塊的向量取平均），所以可以和星圖上的筆記直接比較。
+  用的是和 pipeline/build_atlas.py 相同的模型（各切塊算一個向量，再由 doc_vector() 合成），所以可以和星圖上的筆記直接比較。
   沒有安裝也能啟動，只是不提供向量，網站會改用估計的位置。
 HTTP 的部分（路由、CORS、權杖、錯誤格式）可以原封不動沿用，或搬到 FastAPI、Cloudflare Workers。
 
@@ -35,6 +35,7 @@ import math
 import os
 import re
 import sys
+import threading
 import uuid
 import zipfile
 from collections import Counter
@@ -52,6 +53,7 @@ MAX_BYTES = 150 * 1024 * 1024
 CAPABILITIES = ["lexical"]  # 換成向量檢索後改成 ["semantic"]，網站會顯示在上傳頁
 # 必須和 pipeline/build_atlas.py 的 EMBEDDING_MODEL 相同：網站只接受和星圖同一個模型的向量
 EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+LEAD_CHUNKS = 20  # 文件向量裡，開頭這幾個切塊（標題、摘要、前言）佔一半的權重，見 doc_vector()
 
 WINDOW_SIZE, WINDOW_STEP = 3, 2  # Sentence-Window：視窗 3、重疊 1，與 pipeline/build_atlas.py 相同
 SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?；;])|(?<=\.)\s+(?=[A-Z0-9])|\n+")
@@ -64,6 +66,19 @@ class ApiError(Exception):
 
 
 # ---------------------------------------------------------------- 解析
+CJK = "\u3400-\u9fff\u3000-\u303f\uff00-\uffef"
+
+
+def join_lines(text: str) -> str:
+    """PDF 每一行結尾都是換行，不接起來的話每一行都會被當成一個句子。
+
+    規則與網站的瀏覽器內建模式相同（web/src/lib/extract.ts）：行尾連字號接回去，中文行直接相連，其他補一個空白。
+    """
+    text = re.sub(r"([a-z])-\n(?=[a-z])", r"\1", text)
+    text = re.sub(rf"([{CJK}])\n+(?=[{CJK}])", r"\1", text)
+    return re.sub(r"[ \t]{2,}", " ", re.sub(r"\n+", " ", text)).strip()
+
+
 def extract_text(name: str, data: bytes) -> tuple[str, list[str]]:
     """★ 換成你的實作。回傳 (kind, 每一頁的文字)；沒有頁的格式就回傳只有一個元素的清單。"""
     if data[:4] == b"%PDF":
@@ -71,7 +86,7 @@ def extract_text(name: str, data: bytes) -> tuple[str, list[str]]:
             from pypdf import PdfReader
         except ImportError:
             raise ApiError(415, "這個範例後端需要 pypdf 才能讀 PDF：pip install pypdf")
-        pages = [(p.extract_text() or "").strip() for p in PdfReader(io.BytesIO(data)).pages]
+        pages = [join_lines(p.extract_text() or "") for p in PdfReader(io.BytesIO(data)).pages]
         if not any(pages):
             raise ApiError(422, "這份 PDF 沒有文字層。範例後端沒有 OCR，可以在 extract_text() 接上。")
         return "pdf", pages
@@ -101,6 +116,7 @@ def split_chunks(pages: list[str], paged: bool) -> list[dict]:
 
 # ---------------------------------------------------------------- 文件向量
 _model = None
+_model_lock = threading.Lock()  # 同時上傳多個檔案時，模型只載入一次、一次只算一份
 
 
 def embedding_available() -> bool:
@@ -113,22 +129,42 @@ def embedding_available() -> bool:
         return False
 
 
-def embed_doc(name: str, chunks: list[dict]) -> list[float] | None:
+def load_model():
+    """載入嵌入模型（第一次會下載約 470 MB）。啟動時就先載入，第一個上傳的人才不用等。"""
+    global _model
+    with _model_lock:
+        if _model is None:
+            from sentence_transformers import SentenceTransformer
+            _model = SentenceTransformer(EMBEDDING_MODEL)
+        return _model
+
+
+def doc_vector(emb):
+    """切塊向量 → 文件向量：開頭 LEAD_CHUNKS 個切塊的平均，與全部切塊的平均，各佔一半。
+
+    筆記很短，而且第一個切塊就是標題加摘要，所以 build_atlas.py 直接取平均就夠了。
+    上傳的文件可能有幾百個切塊，參考文獻、表格、附錄會把主題稀釋掉；標題、摘要、前言都在開頭，
+    所以讓開頭佔一半。不超過 LEAD_CHUNKS 個切塊的短文件，結果和直接取平均相同。
+    量測見 pipeline/experiments/doc_embedding_check.py。
+    """
+    import numpy as np
+
+    unit = lambda v: v / np.linalg.norm(v)
+    return unit(unit(emb[:LEAD_CHUNKS].mean(axis=0)) + unit(emb.mean(axis=0)))
+
+
+def embed_doc(chunks: list[dict]) -> list[float] | None:
     """★ 換成你的實作。回傳整份文件的向量，或 None（不提供）。
 
-    算法與 pipeline/build_atlas.py 的 embed_and_project() 相同：每個切塊各算一個正規化向量，取平均後再正規化。
+    每個切塊各算一個正規化向量（和 pipeline/build_atlas.py 相同的模型），再用 doc_vector() 合成一個。
+    只用文件內容，不把檔名算進去（scan_001.pdf 這種檔名只會帶來雜訊）。
     """
-    global _model
-    if not embedding_available():
+    if not embedding_available() or not chunks:
         return None
-    import numpy as np
-    from sentence_transformers import SentenceTransformer
-
-    if _model is None:
-        _model = SentenceTransformer(EMBEDDING_MODEL)  # 第一次會下載約 470 MB
-    emb = _model.encode([name] + [c["text"] for c in chunks], normalize_embeddings=True)
-    v = emb.mean(axis=0)
-    return [round(float(x), 4) for x in v / np.linalg.norm(v)]
+    model = load_model()
+    with _model_lock:
+        emb = model.encode([c["text"] for c in chunks], normalize_embeddings=True)
+    return [round(float(x), 4) for x in doc_vector(emb)]
 
 
 # ---------------------------------------------------------------- 檢索
@@ -203,7 +239,7 @@ def create_doc(name: str, data: bytes) -> dict:
         "added_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "text": text,
         "chunks": chunks,
-        "embedding": embed_doc(name, chunks),
+        "embedding": embed_doc(chunks),
     }
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     doc_path(doc["id"]).write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
@@ -277,5 +313,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Moon RAG 範例後端：http://localhost:{PORT}（權杖：{'已設定' if TOKEN else '未設定'}，允許來源：{ORIGIN}）")
+    if embedding_available():
+        print(f"載入嵌入模型 {EMBEDDING_MODEL}（第一次會下載約 470 MB）…", flush=True)
+        load_model()
+        print("文件向量：已啟用，上傳的文件會以向量位置出現在星圖上", flush=True)
+    else:
+        print("文件向量：未啟用（沒有安裝 sentence-transformers，或 MOONRAG_EMBED=0），星圖改用估計位置", flush=True)
+    print(f"Moon RAG 範例後端：http://localhost:{PORT}（權杖：{'已設定' if TOKEN else '未設定'}，允許來源：{ORIGIN}）", flush=True)
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
