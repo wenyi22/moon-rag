@@ -2,7 +2,7 @@
 // 文件只存在這台瀏覽器（lib/uploads.ts）；草稿下載後放進 content/ 才會成為正式筆記。
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Copy, Download, FilePlus2, FileText, Loader2, MessageSquare, Server, Trash2, Upload, X } from "lucide-react";
+import { Check, Copy, Download, FilePlus2, FileText, Loader2, MapPin, MessageSquare, Server, Trash2, Upload, X } from "lucide-react";
 import { REPO_URL } from "../components/Layout";
 import ModelSettings from "../components/ModelSettings";
 import { TypeTag } from "../components/Tags";
@@ -13,6 +13,7 @@ import { ACCEPT, ExtractError } from "../lib/extract";
 import { TYPE_META, TYPE_ORDER } from "../lib/meta";
 import { chat, useModelSettings } from "../lib/openrouter";
 import { rankByQuery } from "../lib/rank";
+import { sameModel } from "../lib/stars";
 import { addFile, connectBackend, KIND_LABEL, loadText, removeDoc, useUploads, type UploadedDoc } from "../lib/uploads";
 
 const RELATED_K = 8;
@@ -157,6 +158,7 @@ export default function UploadPage() {
 
 /** 連接後端（選用）。沒接時網站用瀏覽器內建模式；接上後，上傳、清單、檢索都改走後端（規格見 docs/backend-api.md）。 */
 function BackendPanel() {
+  const atlas = useAtlas();
   const { backend, info, error, ready } = useUploads();
   const [url, setUrl] = useState(backend?.url ?? "");
   const [token, setToken] = useState(backend?.token ?? "");
@@ -198,6 +200,15 @@ function BackendPanel() {
             {info.capabilities.map((c) => <code key={c}>{c}</code>)}
           </p>
         )}
+        {info && (
+          <p className="small muted">
+            {sameModel(info, atlas)
+              ? "後端的文件向量和星圖用同一個嵌入模型，上傳的文件會以精確位置出現在星圖上。"
+              : info.embeddingModel
+                ? `後端的嵌入模型是 ${info.embeddingModel}，和星圖的 ${atlas.model.split("/").pop()} 不同，向量無法直接比較，星圖改用估計位置。`
+                : "後端沒有提供文件向量，星圖上的位置改用字面比對估計。"}
+          </p>
+        )}
         <div className="btn-row">
           <button className="btn" disabled={busy}>
             {busy && <Loader2 size={16} className="spin" />} {backend ? "重新連線" : "連接"}
@@ -228,7 +239,11 @@ function DocLoader({ doc }: { doc: UploadedDoc }) {
 }
 
 function DocDetail({ doc, text }: { doc: UploadedDoc; text: string }) {
-  const { notes } = useAtlas();
+  const atlas = useAtlas();
+  const { notes } = atlas;
+  const { info } = useUploads();
+  // 有後端向量、而且模型和星圖相同時，星圖用精確位置；否則用估計位置（lib/stars.ts）
+  const onMap = sameModel(info, atlas) && doc.embedding?.length === atlas.dim;
   const settings = useModelSettings();
   const [type, setType] = useState<NoteType>("paper");
   const [draft, setDraft] = useState("");
@@ -365,6 +380,17 @@ function DocDetail({ doc, text }: { doc: UploadedDoc; text: string }) {
           ) : (
             <p className="muted small">這份文件和現有筆記沒有共同的字詞。</p>
           )}
+        </section>
+        <section className="side-block">
+          <h2>在星圖上的位置</h2>
+          <p className="muted small">
+            {related.length === 0
+              ? "和現有筆記沒有共同的字詞，算不出位置，所以不會出現在星圖上。"
+              : onMap
+                ? "後端提供了和星圖相同模型的向量，這份文件會以實心方形出現在精確位置。"
+                : "這份文件會以虛線方形出現在估計的位置：靠近字面最相符的幾篇筆記。"}
+          </p>
+          {related.length > 0 && <Link className="btn" to={`/?doc=${encodeURIComponent(doc.id)}`}><MapPin size={16} /> 在星圖上看</Link>}
         </section>
         <section className="side-block">
           <h2>對這份文件提問</h2>

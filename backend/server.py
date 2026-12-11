@@ -6,10 +6,16 @@ server.py — Moon RAG 後端連接埠的「範例實作」
   - 文件存成 backend/data/<id>.json
   - 檢索是字元 bigram 的 TF-IDF，和網站的瀏覽器內建模式一樣
 
-要做成真正的後端，只需要換掉標了「★ 換成你的實作」的三個函式：
+要做成真正的後端，只需要換掉標了「★ 換成你的實作」的函式：
   extract_text()  → 換成 OCR 或更好的解析器
   split_chunks()  → 換成你的切塊方式
   search()        → 換成向量檢索（例如 sentence-transformers + 向量資料庫）
+  embed_doc()     → 文件向量，讓上傳的文件以精確位置出現在星圖上
+
+文件向量（選用）：
+  有安裝 sentence-transformers 時（pip install -r pipeline/requirements.txt），每份文件會附上一個向量，
+  用的是和 pipeline/build_atlas.py 相同的模型與相同的算法（各切塊的向量取平均），所以可以和星圖上的筆記直接比較。
+  沒有安裝也能啟動，只是不提供向量，網站會改用估計的位置。
 HTTP 的部分（路由、CORS、權杖、錯誤格式）可以原封不動沿用，或搬到 FastAPI、Cloudflare Workers。
 
 用法：
@@ -19,6 +25,7 @@ HTTP 的部分（路由、CORS、權杖、錯誤格式）可以原封不動沿�
   PORT             連接埠，預設 8790
   MOONRAG_TOKEN    有設定時，所有請求都要帶 Authorization: Bearer <token>（/health 除外）
   MOONRAG_ORIGIN   允許的網站來源（CORS），預設 *；正式使用請改成網站的網址
+  MOONRAG_EMBED    設成 0 可以關閉文件向量（即使有安裝 sentence-transformers）
 """
 from __future__ import annotations
 
@@ -43,6 +50,8 @@ TOKEN = os.environ.get("MOONRAG_TOKEN", "")
 ORIGIN = os.environ.get("MOONRAG_ORIGIN", "*")
 MAX_BYTES = 150 * 1024 * 1024
 CAPABILITIES = ["lexical"]  # 換成向量檢索後改成 ["semantic"]，網站會顯示在上傳頁
+# 必須和 pipeline/build_atlas.py 的 EMBEDDING_MODEL 相同：網站只接受和星圖同一個模型的向量
+EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 WINDOW_SIZE, WINDOW_STEP = 3, 2  # Sentence-Window：視窗 3、重疊 1，與 pipeline/build_atlas.py 相同
 SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?；;])|(?<=\.)\s+(?=[A-Z0-9])|\n+")
@@ -88,6 +97,38 @@ def split_chunks(pages: list[str], paged: bool) -> list[dict]:
         if window:
             chunks.append({"text": " ".join(s for s, _ in window), "page": window[0][1]})
     return chunks
+
+
+# ---------------------------------------------------------------- 文件向量
+_model = None
+
+
+def embedding_available() -> bool:
+    if os.environ.get("MOONRAG_EMBED") == "0":
+        return False
+    try:
+        import sentence_transformers  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def embed_doc(name: str, chunks: list[dict]) -> list[float] | None:
+    """★ 換成你的實作。回傳整份文件的向量，或 None（不提供）。
+
+    算法與 pipeline/build_atlas.py 的 embed_and_project() 相同：每個切塊各算一個正規化向量，取平均後再正規化。
+    """
+    global _model
+    if not embedding_available():
+        return None
+    import numpy as np
+    from sentence_transformers import SentenceTransformer
+
+    if _model is None:
+        _model = SentenceTransformer(EMBEDDING_MODEL)  # 第一次會下載約 470 MB
+    emb = _model.encode([name] + [c["text"] for c in chunks], normalize_embeddings=True)
+    v = emb.mean(axis=0)
+    return [round(float(x), 4) for x in v / np.linalg.norm(v)]
 
 
 # ---------------------------------------------------------------- 檢索
@@ -142,8 +183,8 @@ def load_doc(doc_id: str) -> dict:
 
 
 def public(doc: dict, with_text: bool) -> dict:
-    keys = ["id", "name", "kind", "size", "pages", "chars", "added_at"] + (["text"] if with_text else [])
-    return {k: doc[k] for k in keys}
+    keys = ["id", "name", "kind", "size", "pages", "chars", "added_at", "embedding"] + (["text"] if with_text else [])
+    return {k: doc.get(k) for k in keys}
 
 
 def create_doc(name: str, data: bytes) -> dict:
@@ -151,6 +192,7 @@ def create_doc(name: str, data: bytes) -> dict:
     text = "\n".join(pages)
     if not text.strip():
         raise ApiError(422, "這個檔案裡沒有文字內容。")
+    chunks = split_chunks(pages, paged=kind == "pdf")
     doc = {
         "id": uuid.uuid4().hex,
         "name": name,
@@ -160,7 +202,8 @@ def create_doc(name: str, data: bytes) -> dict:
         "chars": len(text),
         "added_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "text": text,
-        "chunks": split_chunks(pages, paged=kind == "pdf"),
+        "chunks": chunks,
+        "embedding": embed_doc(name, chunks),
     }
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     doc_path(doc["id"]).write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
@@ -194,7 +237,13 @@ class Handler(BaseHTTPRequestHandler):
         parts = [unquote(p) for p in url.path.strip("/").split("/") if p]
         try:
             if method == "GET" and parts == ["health"]:
-                return self.reply(200, {"name": "Moon RAG 範例後端", "version": "1.0", "capabilities": CAPABILITIES})
+                on = embedding_available()
+                return self.reply(200, {
+                    "name": "Moon RAG 範例後端",
+                    "version": "1.1",
+                    "capabilities": CAPABILITIES + (["embedding"] if on else []),
+                    "embedding_model": EMBEDDING_MODEL if on else "",
+                })
             if TOKEN and self.headers.get("Authorization") != f"Bearer {TOKEN}":
                 raise ApiError(401, "存取權杖不正確。")
             if method == "GET" and parts == ["documents"]:
