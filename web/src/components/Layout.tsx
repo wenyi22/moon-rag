@@ -7,6 +7,7 @@ const NAV = [
   { to: "/notes", label: "筆記" },
   { to: "/wiki", label: "Wiki" },
   { to: "/ask", label: "問答" },
+  { to: "/upload", label: "上傳" },
   { to: "/guide", label: "使用規則" },
 ];
 

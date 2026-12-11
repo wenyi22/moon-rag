@@ -1,0 +1,117 @@
+# 後端連接埠（Backend API v1）
+
+Moon RAG 的網站本身是靜態頁面。上傳的文件預設由**瀏覽器內建模式**處理（在瀏覽器解析、存在 IndexedDB、字面檢索），不需要任何伺服器。
+
+想要向量檢索、OCR、跨裝置保存時，可以接上自己的後端：**實作下面 6 個 API，在上傳頁的「後端」填入網址，網站就會改用它**。上傳、文件清單、問答頁的文件檢索都會走後端；筆記、星圖與模型呼叫（OpenRouter）不受影響。
+
+- 前端的實作：`web/src/lib/backend.ts`（改規格時要和這份文件、`backend/server.py` 一起改）
+- 範例後端：`backend/server.py`（只用 Python 標準函式庫，可以直接啟動）
+
+## 快速試用
+
+```bash
+pip install pypdf                  # 只有讀 PDF 需要
+python backend/server.py           # http://localhost:8790
+```
+
+打開網站的「上傳」→ 展開「後端」→ 填 `http://localhost:8790` → 連接。
+
+部署者也可以在建置時預先接好：`VITE_BACKEND_URL=https://api.example.com npm run build`。使用者仍然可以在上傳頁中斷或換成別的後端。
+
+## 共通規則
+
+| 項目 | 規則 |
+|---|---|
+| 格式 | 回應一律是 JSON（UTF-8） |
+| 錯誤 | 非 2xx 狀態碼，內容是 `{"error": "給使用者看的訊息"}`。訊息會原樣顯示在畫面上，請寫出原因與下一步 |
+| 權杖 | 選用。使用者有填權杖時，每個請求都帶 `Authorization: Bearer <token>`；權杖錯誤回 `401` 或 `403` |
+| CORS | 必須允許網站的來源，並允許 `Authorization`、`Content-Type` 標頭與 `GET, POST, DELETE, OPTIONS` 方法（瀏覽器會先送 `OPTIONS` 預檢） |
+| HTTPS | 網站用 HTTPS 部署時，瀏覽器只允許連 HTTPS 的後端；`http://localhost` 是例外 |
+
+## API
+
+### `GET /health`
+
+確認連線，並回報後端是什麼。不需要權杖。
+
+```json
+{ "name": "我的後端", "version": "1.0", "capabilities": ["semantic", "ocr"] }
+```
+
+`capabilities` 是自由填寫的字串清單，只會顯示在上傳頁，前端不依賴它。
+
+### `GET /documents`
+
+文件清單，**不含全文**。
+
+```json
+[
+  { "id": "ab12", "name": "paper.pdf", "kind": "pdf", "size": 424964, "pages": 11, "chars": 41167, "added_at": "2026-12-11T15:54:20+00:00" }
+]
+```
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `id` | string | 後端自己決定，之後用在網址裡 |
+| `name` | string | 檔名，會顯示在畫面與問答的出處 |
+| `kind` | `"pdf"` ｜ `"docx"` ｜ `"text"` | 其他值會被當成 `text` |
+| `size` | number | 原始檔案的位元組數 |
+| `pages` | number | 頁數；沒有頁的格式給 0 |
+| `chars` | number | 全文的字元數 |
+| `added_at` | string | ISO 8601 時間，用來排序（新的在前） |
+
+### `POST /documents?name=<檔名>`
+
+上傳一個檔案。**檔案內容原封不動放在 request body**（`Content-Type: application/octet-stream`，不是 multipart），檔名放在 query string（已做 URL 編碼）。
+
+回應是這份文件加上 `text`（解析出來的全文）：
+
+```json
+{ "id": "ab12", "name": "paper.pdf", "kind": "pdf", "size": 424964, "pages": 11, "chars": 41167, "added_at": "…", "text": "Precise Zero-Shot Dense Retrieval…" }
+```
+
+不支援的格式回 `415`，解析不出文字回 `422`。支援哪些格式由後端決定，接上後端時網站不會先過濾副檔名。
+
+### `GET /documents/{id}`
+
+單一文件，含 `text`。格式與上傳的回應相同；找不到回 `404`。
+
+網站用 `text` 做三件事：預覽、計算最相關的既有筆記、產生筆記草稿。
+
+### `DELETE /documents/{id}`
+
+刪除文件。成功回任意 JSON（例如 `{"ok": true}`）。
+
+### `POST /search`
+
+問答頁用來找出和問題最相符的段落。
+
+請求：
+
+```json
+{ "query": "混合檢索的結果如何", "k": 4 }
+```
+
+回應（依相關度由高到低，最多 `k` 筆）：
+
+```json
+[
+  { "doc_id": "ab12", "name": "paper.pdf", "page": 3, "text": "段落的文字…", "score": 0.82 }
+]
+```
+
+| 欄位 | 說明 |
+|---|---|
+| `text` | 直接交給模型當作 context 的段落，長度由後端決定（建議 200 到 800 字） |
+| `page` | 頁碼，從 1 開始；不知道就給 0 |
+| `score` | 任意尺度的分數，只會顯示在畫面上，網站不會用它重新排序 |
+
+怎麼切塊、用不用向量、要不要重排序，完全由後端決定。沒有相符的段落就回空陣列 `[]`。
+
+## 還沒納入規格的事
+
+這些目前仍由網站自己做，想搬到後端需要先擴充這份規格與 `lib/backend.ts`：
+
+- 呼叫語言模型（問答、筆記草稿）：現在由瀏覽器直接呼叫 OpenRouter，key 由使用者自己填。
+- 把上傳的文件放上星圖：星圖只顯示 `content/` 的筆記，座標由 `pipeline/build_atlas.py` 計算。
+- 使用者帳號：規格只有一個共用權杖，沒有「每個人看到自己的文件」。

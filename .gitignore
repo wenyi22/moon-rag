@@ -7,3 +7,5 @@ __pycache__/
 .playwright-cli/
 .taste-skill/
 *.log
+web/public/pdfjs/
+backend/data/

@@ -17,13 +17,17 @@ Moon RAG 把三種資料放進同一個向量空間：
 | `experiment` 實驗 | 自己做過或規劃中的實驗 | 中文嵌入模型比較 |
 | `idea` 想法 | 還沒驗證的改進方向 | 用 RRF 合併多路檢索 |
 
-網站提供五種畫面，**全部由 `content/` 的 Markdown 自動產生**：
+網站提供五種由筆記產生的畫面，**全部由 `content/` 的 Markdown 自動產生**：
 
 1. **星圖**（`/`）：選一篇筆記或輸入主題 → 相關筆記依相關度畫出彩色連線，右側由高到低排序
 2. **總表**（`/notes`）：依類型、狀態篩選，可以只看「未應用成果」
 3. **Wiki**（`/wiki`、`/wiki/:tag`）：每個 `tag` 是一個主題條目，收錄帶有該標籤的筆記，並列出相關主題（標籤共現）與延伸閱讀（`links` 連到主題外的筆記）
 4. **簡報**（`/slides/:id`）：每個 `##` 段落一張投影片
 5. **問答**（`/ask`）：檢索筆記後交給 OpenRouter 模型回答，並引用 `[筆記id]`
+
+另外有一個不屬於筆記的入口：
+
+6. **上傳**（`/upload`）：在瀏覽器端解析 PDF、Word（.docx）、.txt、.md，列出最相關的既有筆記，並可請模型依 `templates/` 整理成筆記草稿。上傳的文件也會出現在問答的檢索範圍，以 `[D1]` 這種代號引用。使用者可以在這一頁接上自己的後端，取代瀏覽器內建的解析、保存與檢索。詳見第 2 節「上傳的文件」。
 
 核心規則只有一句：**`status: validated` 而 `applied_in` 為空 = 被遺忘的成果**，網站會自動標出來。
 
@@ -49,6 +53,34 @@ web/dist/  →  Cloudflare Workers（推上 main 自動建置部署：https://mo
 - 相關度一律用**原始向量的餘弦相似度**；3D 座標只負責擺放。
 - 瀏覽器端沒有嵌入模型。文字查詢用「字元 bigram TF-IDF 找起點 + 向量擴展」，分數 = 0.5 × 字面 + 0.5 × 語意。
 
+### 上傳的文件
+
+網站是靜態頁面，預設沒有後端，上傳功能完全在瀏覽器端執行（**內建模式**）：
+
+```
+PDF / .docx / .txt / .md
+        │  lib/extract.ts：pdf.js 取出文字（含頁碼）、fflate 解開 .docx 讀 word/document.xml
+        │  lib/uploads.ts：Sentence-Window 切塊（視窗 3、重疊 1），存進這台瀏覽器的 IndexedDB
+        ├─ 上傳頁：以文件文字對筆記做 rankByQuery → 最相關的筆記
+        ├─ 問答頁：字元 bigram TF-IDF 找出最相符的 4 個段落（命中視窗加前後各一句）
+        └─ 筆記草稿：lib/draft.ts 把文件與模板交給模型 → 使用者下載 .md → 放進 content/ → 重建 atlas
+```
+
+- **上傳的文件不是筆記**：不進 repo、不進 `atlas.json`、不會出現在星圖。要讓它成為正式資料，只能走「草稿 → `content/` → pipeline」這條路，`content/` 仍然是唯一的資料來源。
+- 文件沒有嵌入向量，段落檢索只有字面分數；對筆記的相關度則沿用筆記的向量擴展。
+- 舊版 `.doc`、有密碼的檔案、沒有文字層的掃描 PDF 不支援，要顯示使用者看得懂的錯誤訊息與下一步。
+- 草稿是模型寫的：畫面上必須提醒使用者對照原文核對，`checkDraft()` 只做初步檢查，最終以 `build_atlas.py --check` 為準。
+
+### 後端連接埠
+
+使用者在上傳頁的「後端」填入網址後進入**後端模式**：上傳、文件清單、問答頁的段落檢索改由後端負責，其他功能不變。
+
+- 規格只有 6 個 API，寫在 `docs/backend-api.md`；前端實作在 `web/src/lib/backend.ts`；`backend/server.py` 是只用標準函式庫的範例實作。**這三個檔案必須一起修改。**
+- 頁面只透過 `lib/uploads.ts`（`useUploads`、`addFile`、`removeDoc`、`loadText`、`searchPassages`）存取文件，不直接呼叫 `backend.ts`，也不需要知道目前是哪一種模式。
+- 內建模式必須一直能用：沒有後端時網站不能壞掉，這是公開展示的預設狀態。
+- 後端網址與權杖由使用者填寫，只存在 localStorage；部署者可以用建置變數 `VITE_BACKEND_URL` 預先接好。不要把權杖寫進 repo。
+- 後端的錯誤訊息會原樣顯示給使用者；連不上、權杖錯誤、回應格式不符時，要說明原因與下一步。
+
 ---
 
 ## 3. 目錄結構
@@ -64,6 +96,10 @@ moon-rag/
 │   ├── experiments/          type: experiment
 │   └── ideas/                type: idea
 ├── templates/                三種類型的筆記模板（新增時從這裡複製）
+├── docs/
+│   └── backend-api.md        後端連接埠的 API 規格
+├── backend/
+│   └── server.py             後端連接埠的範例實作（選用，網站不依賴它）
 ├── pipeline/
 │   ├── build_atlas.py        content → atlas.json
 │   ├── requirements.txt
@@ -71,11 +107,13 @@ moon-rag/
 ├── web/
 │   ├── public/data/atlas.json
 │   ├── scripts/check-atlas.mjs   建置前的同步檢查
+│   ├── scripts/copy-pdf-assets.mjs   把 pdf.js 的 CMap 複製到 public/pdfjs/（dev 與 build 自動執行，不進 repo）
 │   └── src/
 │       ├── main.tsx          路由（新增頁面在這裡註冊）
 │       ├── styles.css        全站唯一樣式檔與設計 token
-│       ├── lib/              atlas 型別、排序、相機投影（camera.ts）、Wiki 主題推導（wiki.ts）、markdown、類型與狀態設定
-│       ├── components/       AtlasMap、RankedList、Tags、Layout
+│       ├── lib/              atlas 型別、排序、相機投影（camera.ts）、Wiki 主題推導（wiki.ts）、markdown、類型與狀態設定、
+│       │                     上傳文件的解析（extract.ts）、保存與檢索（uploads.ts）、後端連接埠（backend.ts）、筆記草稿（draft.ts）、OpenRouter（openrouter.ts）
+│       ├── components/       AtlasMap、RankedList、Tags、Layout、ModelSettings
 │       └── pages/            每個路由一個檔案
 └── .github/workflows/deploy.yml
 ```
@@ -198,7 +236,7 @@ moon-rag/
 1. 在 `web/src/pages/<名稱>Page.tsx` 建立元件。
 2. 在 `web/src/main.tsx` 的 `<Routes>` 加一條 `Route`。
 3. 需要出現在選單時，加到 `components/Layout.tsx` 的 `NAV`。
-4. 資料只能從 `useAtlas()` 取得，**不要另外 fetch 或寫死筆記內容**。
+4. 筆記資料只能從 `useAtlas()` 取得，**不要另外 fetch 或寫死筆記內容**；上傳的文件只能從 `useUploads()` 取得。呼叫模型一律用 `lib/openrouter.ts` 的 `chat()` 與 `<ModelSettings>`。
 5. 類型與狀態的顯示一律用 `TypeTag`、`StatusTag`、`ForgottenTag`。
 6. 樣式寫進 `styles.css` 對應的區塊，沿用既有的 class（`.page`、`.btn`、`.chip`、`.side-block`）。
 
@@ -258,7 +296,8 @@ npm run build      # 同步檢查 + 型別檢查 + 建置
 
 ## 13. 禁止事項
 
-- **不要把任何 API key 寫進 repo。** 問答頁的 key 由使用者在瀏覽器輸入，只存在 localStorage。
+- **不要把任何 API key 寫進 repo。** 問答頁與上傳頁的 key 由使用者在瀏覽器輸入，只存在 localStorage。
+- 不要把使用者上傳的文件送到 OpenRouter 與使用者自己設定的後端以外的地方，也不要把它寫進 repo 或 `atlas.json`。
 - 不要手動編輯 `web/public/data/atlas.json`，它只能由 pipeline 產生。
 - 不要編造實驗數據、論文內容或引用。
 - 不要刪除 `failed` 的實驗，失敗也是知識，可以避免重做。
