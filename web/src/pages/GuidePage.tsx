@@ -71,6 +71,26 @@ export default function GuidePage() {
           到<Link to="/upload">上傳</Link>把檔案丟進來：網站會在瀏覽器裡取出文字，列出最相關的既有筆記，並可請模型依模板整理成筆記草稿。
           草稿下載後放進 content/ 再重建星圖，才會成為正式筆記；上傳的文件本身只存在這台瀏覽器。
         </p>
+        <dl className="fields guide-faq">
+          <div>
+            <dt>上傳後星圖會更新嗎</dt>
+            <dd>
+              不會。星圖只顯示 content/ 裡的筆記，座標由 pipeline 計算。上傳的文件可以拿來提問、找相關筆記、產生草稿，但要出現在星圖上，必須走完上面「新增一篇筆記的流程」。有沒有接後端都一樣。
+            </dd>
+          </div>
+          <div>
+            <dt>需要自己架後端嗎</dt>
+            <dd>
+              不需要。不接後端時，解析、保存與檢索都在瀏覽器裡完成。想要向量檢索、OCR 或跨裝置保存時，才需要實作{" "}
+              <a href={`${REPO_URL}/blob/main/docs/backend-api.md`} target="_blank" rel="noreferrer">6 個 API</a>
+              ，再到上傳頁的「後端」填入網址；repo 裡的 backend/server.py 是可以直接啟動的範例。
+            </dd>
+          </div>
+          <div>
+            <dt>接上後端會改變什麼</dt>
+            <dd>上傳、文件清單與問答頁的段落檢索改由後端負責，文件會存在後端而不是瀏覽器。筆記、星圖與模型呼叫不變。</dd>
+          </div>
+        </dl>
       </section>
     </div>
   );

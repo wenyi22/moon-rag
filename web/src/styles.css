@@ -309,6 +309,9 @@ textarea { resize: vertical; caret-color: var(--accent); }
 .fields div { display: grid; grid-template-columns: 140px 1fr; gap: 16px; padding: 11px 0; border-top: 1px solid var(--line); }
 .fields dd { margin: 0; color: var(--ink-2); font-size: 14px; }
 .outputs li { font-size: 14.5px; color: var(--ink-2); }
+.guide-faq { margin-top: 16px; }
+.guide-faq div { grid-template-columns: 180px 1fr; }
+.guide-faq dt { font-size: 14px; font-weight: 500; }
 
 /* ---------- Wiki ---------- */
 .wiki-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
